@@ -8,8 +8,23 @@ var retryBtn = document.getElementById("retry-button");
 var newGameBtn = document.getElementById("new-game-button")
 var activeRecognition = null;
 var roundActive = false;
+var pendingInterimTimer = null;
+var pendingInterimTranscript = "";
+
+function clearPendingInterim() {
+  clearTimeout(pendingInterimTimer);
+  pendingInterimTimer = null;
+  pendingInterimTranscript = "";
+}
+
+function showIncorrectGuess(spokenWord) {
+  guesses.textContent = `"${spokenWord}" is incorrect, but keep trying!`;
+  guesses.style.backgroundColor = "rgba(243, 8, 8, 0.4)";
+  retryBtn.style.display = "none";
+}
 
 function stopRecognition() {
+  clearPendingInterim();
   var recognition = activeRecognition;
   activeRecognition = null;
   if (recognition) {
@@ -37,39 +52,65 @@ function speech() {
 
   var recognition = new SpeechRecognition(); 
   activeRecognition = recognition;
-  recognition.continuous = true;
+  recognition.continuous = false;
   recognition.lang = "en-US"; //Sets the language
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1; //If speech not recognized, provide alternatives to choose from
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 5;
 
   recognition.onresult = function (event) {
+    if (activeRecognition !== recognition || !roundActive) {
+      return;
+    }
+
     var firstResult = event.resultIndex || 0;
     for (var index = firstResult; index < event.results.length; index += 1) {
-      var result = event.results[index][0];
-      var transcript = result.transcript.trim();
-      var spokenWord = transcript.replace(/[.!?]+$/, "");
-      var speechResult = spokenWord.toLocaleLowerCase();
+      var alternatives = event.results[index];
+      for (var alternativeIndex = 0; alternativeIndex < alternatives.length; alternativeIndex += 1) {
+        var result = alternatives[alternativeIndex];
+        var spokenWord = result.transcript.trim().replace(/[.!?]+$/, "");
+        var speechResult = spokenWord.toLocaleLowerCase();
+
+        if (speechResult === normalizedAnswer) {
+          window.pauseDrawingSequence();
+          guesses.textContent = `"${spokenWord}" is right!`;
+          guesses.style.backgroundColor = "rgba(21, 228, 73, 0.3)";
+          newGameBtn.style.display = "block";
+          retryBtn.style.display = "none";
+          clearInterval(downloadTimer);
+          roundActive = false;
+          stopRecognition();
+          testBtn.disabled = true;
+          return;
+        }
+      }
+
       if (!event.results[index].isFinal) {
+        var interimTranscript = alternatives[0].transcript
+          .trim()
+          .replace(/[.!?]+$/, "");
+        if (!interimTranscript || interimTranscript === pendingInterimTranscript) {
+          continue;
+        }
+
+        clearPendingInterim();
+        pendingInterimTranscript = interimTranscript;
+        pendingInterimTimer = setTimeout(function () {
+          if (
+            activeRecognition !== recognition ||
+            !roundActive ||
+            pendingInterimTranscript !== interimTranscript
+          ) {
+            return;
+          }
+          showIncorrectGuess(interimTranscript);
+          clearPendingInterim();
+        }, 700);
         continue;
       }
 
-      if (speechResult === normalizedAnswer) {
-        window.pauseDrawingSequence();
-        guesses.textContent = `"${spokenWord}" is right!`;
-        guesses.style.backgroundColor = "rgba(21, 228, 73, 0.3)";
-        newGameBtn.style.display = "block";
-        retryBtn.style.display = "none";
-        clearInterval(downloadTimer);
-        roundActive = false;
-        stopRecognition();
-        testBtn.disabled = true;
-        return;
-      }
-
-      guesses.textContent = `"${spokenWord}" is incorrect, but keep trying!`;
-      guesses.style.backgroundColor = "rgba(243, 8, 8, 0.4)";
-      retryBtn.style.display = "none";
-      console.log("Confidence: " + result.confidence);
+      clearPendingInterim();
+      var firstTranscript = alternatives[0].transcript.trim().replace(/[.!?]+$/, "");
+      showIncorrectGuess(firstTranscript);
     }
   };
 
@@ -104,7 +145,9 @@ function speech() {
 
   recognition.onerror = function (event) {
     if (event.error === "no-speech") {
-      guesses.textContent = "No speech detected. Keep guessing!";
+      if (!pendingInterimTimer) {
+        guesses.textContent = "No speech detected. Keep guessing!";
+      }
       return;
     }
     if (activeRecognition !== recognition) {
@@ -159,7 +202,12 @@ const countdown = () => {
       roundActive = false;
       window.pauseDrawingSequence();
       stopRecognition();
-      window.location.reload();
+      document.getElementById("countdown").textContent = "Time's up!";
+      guesses.textContent = `Aw, the correct word was "${test()}"!`;
+      guesses.style.backgroundColor = "rgba(243, 8, 8, 0.4)";
+      retryBtn.style.display = "none";
+      newGameBtn.style.display = "block";
+      testBtn.disabled = true;
     } else {
       document.getElementById("countdown").textContent =
         `Countdown: ${timeleft} seconds left`;
@@ -176,6 +224,7 @@ testBtn.addEventListener("click", function () {
     speech();
     return;
   }
+  testBtn.style.display = "none";
   document.getElementById("blocker").className = "hidden";
   guesses.textContent = "";
   guesses.style.backgroundColor = "";
@@ -191,19 +240,6 @@ document.getElementById("retry-button").onclick = function (event) {
   speech();
 };
 
-function startNewGame() {
-  clearInterval(downloadTimer);
-  window.pauseDrawingSequence();
-  stopRecognition();
-  roundActive = false;
-  testBtn.disabled = false;
-  retryBtn.style.display = "none";
-  newGameBtn.style.display = "none";
-  guesses.textContent = "";
-  guesses.style.backgroundColor = "";
-  document.getElementById("countdown").textContent = "";
-  document.getElementById("blocker").className = "";
-  window.loadNewDrawing();
-}
-
-document.getElementById("new-game-button").onclick = startNewGame;
+document.getElementById("new-game-button").onclick = function () {
+  window.location.reload();
+};
