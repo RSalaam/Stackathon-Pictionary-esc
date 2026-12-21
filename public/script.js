@@ -1,7 +1,5 @@
 var SpeechRecognition =
   window.SpeechRecognition || window.webkitSpeechRecognition;
-var SpeechGrammarList =
-  window.SpeechGrammarList || window.webkitSpeechGrammarList;
 
 var guesses = document.getElementById("guess"); //Empty div, will add to it once start button clicked
 
@@ -20,7 +18,7 @@ function stopRecognition() {
 }
 
 function speech() {
-  if (!SpeechRecognition || !SpeechGrammarList) {
+  if (!SpeechRecognition) {
     guesses.textContent = "Speech recognition is not supported in this browser.";
     return;
   }
@@ -37,30 +35,26 @@ function speech() {
   guesses.innerHTML = "Waiting for your response...."; //Blank div in HTML file
   var normalizedAnswer = answer.toLocaleLowerCase();
 
-  var grammar = "#JSGF V1.0; grammar phrase; public <phrase> = " + answer + ";";//1) Grammar format, 2) Sets grammar on the phrase you're looking for, 3) Sets alternative, acceptable answers
-
   var recognition = new SpeechRecognition(); 
   activeRecognition = recognition;
-  var speechRecognitionList = new SpeechGrammarList();
-  speechRecognitionList.addFromString(grammar, 1); //Adds grammar to a SpeechGrammarList object, and sets "importance" of our grammar vs other grammars in the list (0 to 1)
-  recognition.grammars = speechRecognitionList; //sets the recognition to our defined grammar
   recognition.continuous = true;
   recognition.lang = "en-US"; //Sets the language
-  recognition.interimResults = false; //Setting this to false stopped "incorrect" message from being rendered prematuraly before "correct" message.
+  recognition.interimResults = true;
   recognition.maxAlternatives = 1; //If speech not recognized, provide alternatives to choose from
 
   recognition.onresult = function (event) {
     var firstResult = event.resultIndex || 0;
     for (var index = firstResult; index < event.results.length; index += 1) {
+      var result = event.results[index][0];
+      var transcript = result.transcript.trim();
+      var speechResult = transcript
+        .toLocaleLowerCase()
+        .replace(/[.!?]+$/, "");
       if (!event.results[index].isFinal) {
+        guesses.textContent = `I heard: "${transcript}"`;
         continue;
       }
 
-      var result = event.results[index][0];
-      var speechResult = result.transcript
-        .trim()
-        .toLocaleLowerCase()
-        .replace(/[.!?]+$/, "");
       if (speechResult === normalizedAnswer) {
         window.pauseDrawingSequence();
         guesses.innerHTML = "Correct!!! Great job!";
@@ -74,7 +68,7 @@ function speech() {
         return;
       }
 
-      guesses.innerHTML = "Not quite. Keep guessing!";
+      guesses.textContent = `I heard "${transcript}". Not quite—keep guessing!`;
       guesses.style.backgroundColor = "rgba(243, 8, 8, 0.4)";
       retryBtn.style.display = "none";
       console.log("Confidence: " + result.confidence);
@@ -111,6 +105,10 @@ function speech() {
   };
 
   recognition.onerror = function (event) {
+    if (event.error === "no-speech") {
+      guesses.textContent = "No speech detected. Keep guessing!";
+      return;
+    }
     if (activeRecognition !== recognition) {
       return;
     }
@@ -123,8 +121,7 @@ function speech() {
   };
 
   recognition.onnomatch = function (event) {
-    //Fired when the speech recognition service returns a final result with no significant recognition. This may involve some degree of recognition, which doesn't meet or exceed the confidence threshold.
-    console.log("SpeechRecognition.onnomatch");
+    guesses.textContent = "I couldn't make that out. Keep guessing!";
   };
 
   recognition.onsoundstart = function (event) {
@@ -178,7 +175,7 @@ testBtn.addEventListener("click", function () {
     window.loadNewDrawing();
     return;
   }
-  if (!SpeechRecognition || !SpeechGrammarList) {
+  if (!SpeechRecognition) {
     speech();
     return;
   }
