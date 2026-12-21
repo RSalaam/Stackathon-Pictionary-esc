@@ -39,7 +39,7 @@ function speech() {
   activeRecognition = recognition;
   recognition.continuous = true;
   recognition.lang = "en-US"; //Sets the language
-  recognition.interimResults = true;
+  recognition.interimResults = false;
   recognition.maxAlternatives = 1; //If speech not recognized, provide alternatives to choose from
 
   recognition.onresult = function (event) {
@@ -47,17 +47,15 @@ function speech() {
     for (var index = firstResult; index < event.results.length; index += 1) {
       var result = event.results[index][0];
       var transcript = result.transcript.trim();
-      var speechResult = transcript
-        .toLocaleLowerCase()
-        .replace(/[.!?]+$/, "");
+      var spokenWord = transcript.replace(/[.!?]+$/, "");
+      var speechResult = spokenWord.toLocaleLowerCase();
       if (!event.results[index].isFinal) {
-        guesses.textContent = `I heard: "${transcript}"`;
         continue;
       }
 
       if (speechResult === normalizedAnswer) {
         window.pauseDrawingSequence();
-        guesses.innerHTML = "Correct!!! Great job!";
+        guesses.textContent = `"${spokenWord}" is right!`;
         guesses.style.backgroundColor = "rgba(21, 228, 73, 0.3)";
         newGameBtn.style.display = "block";
         retryBtn.style.display = "none";
@@ -68,7 +66,7 @@ function speech() {
         return;
       }
 
-      guesses.textContent = `I heard "${transcript}". Not quite—keep guessing!`;
+      guesses.textContent = `"${spokenWord}" is incorrect, but keep trying!`;
       guesses.style.backgroundColor = "rgba(243, 8, 8, 0.4)";
       retryBtn.style.display = "none";
       console.log("Confidence: " + result.confidence);
@@ -161,8 +159,7 @@ const countdown = () => {
       roundActive = false;
       window.pauseDrawingSequence();
       stopRecognition();
-      window.alert(`Time is Up! The correct answer was ${test()}!`);
-      startNewGame();
+      window.location.reload();
     } else {
       document.getElementById("countdown").textContent =
         `Countdown: ${timeleft} seconds left`;
