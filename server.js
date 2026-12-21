@@ -1,6 +1,7 @@
 const express = require('express');
 const https = require('https');
 const path = require('path');
+const crypto = require('crypto');
 
 const app = express();
 const port = 3000;
@@ -11,8 +12,46 @@ const drawingsBaseUrl =
 const sampleSize = 1024 * 1024;
 const samplesPerRound = 20;
 const requestTimeout = 15000;
+const sessionLifetime = 30 * 60 * 1000;
 const fileSizes = new Map();
+const gameSessions = new Map();
 let categoriesPromise;
+
+const profanityHashes = new Set([
+  0x9ad9074a, 0x3272efda, 0x92a4ff90, 0x81602170,
+  0x91b887d3, 0x37c91463, 0xd8a26d36, 0x82405e59,
+  0x7c9ae63f, 0xdbafbd1d, 0x6537d094, 0x121e4e57,
+  0xe6774d4a, 0x921470db, 0x8814611d, 0xa615602a,
+  0x893dcdb6, 0x06ce90bb,
+  0x1c7177e6, 0xe8e7a15a, 0x63cfa4ff, 0x021aeb20,
+  0x21b3f221, 0x35fff628, 0xa856eb33, 0x40d455c0,
+  0xcf5447f4, 0x8c18b6fb, 0x6cd5e87b, 0xa49a9c69,
+  0xb99bf986, 0x01aec580
+]);
+
+function normalizeSpeechText(text) {
+  return text
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function hashSpeechWord(word) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < word.length; index += 1) {
+    hash ^= word.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+function containsProfanity(text) {
+  return normalizeSpeechText(text)
+    .split(' ')
+    .some((word) => profanityHashes.has(hashSpeechWord(word)));
+}
 
 function requestBuffer(url, { method = 'GET', headers = {}, expectedStatus, maxBytes } = {}) {
   return new Promise((resolve, reject) => {
@@ -170,6 +209,7 @@ async function getRandomDrawings(category) {
 
 app.use('/libraries', express.static(path.join(__dirname, 'libraries')));
 app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.json({ limit: '8kb' }));
 
 app.get('/app', async (req, res, next) => {
   try {
@@ -182,12 +222,65 @@ app.get('/app', async (req, res, next) => {
     const category =
       availableCategories[Math.floor(Math.random() * availableCategories.length)];
     const drawings = await getRandomDrawings(category);
+    const sessionId = crypto.randomBytes(24).toString('hex');
+    gameSessions.set(sessionId, {
+      answer: normalizeSpeechText(category),
+      expiresAt: Date.now() + sessionLifetime,
+    });
 
-    res.json({ word: category, drawings });
+    res.json({ sessionId, drawings });
   } catch (error) {
     next(error);
   }
 });
+
+app.post('/guess', (req, res) => {
+  if (
+    typeof req.body !== 'object' ||
+    req.body === null ||
+    typeof req.body.sessionId !== 'string' ||
+    typeof req.body.transcript !== 'string'
+  ) {
+    res.status(400).json({ error: 'Invalid guess request.' });
+    return;
+  }
+
+  if (req.body.transcript.length > 500) {
+    res.status(400).json({ error: 'Guess is too long.' });
+    return;
+  }
+
+  const session = gameSessions.get(req.body.sessionId);
+  if (!session || session.expiresAt <= Date.now()) {
+    if (session) {
+      gameSessions.delete(req.body.sessionId);
+    }
+    res.status(404).json({ error: 'Game session has expired.' });
+    return;
+  }
+
+  if (containsProfanity(req.body.transcript)) {
+    res.json({ accepted: false, reason: 'profanity' });
+    return;
+  }
+
+  const normalizedGuess = normalizeSpeechText(req.body.transcript);
+  const correct = normalizedGuess !== '' &&
+    ` ${normalizedGuess} `.includes(` ${session.answer} `);
+  if (correct) {
+    gameSessions.delete(req.body.sessionId);
+  }
+  res.json({ accepted: true, correct });
+});
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [sessionId, session] of gameSessions) {
+    if (session.expiresAt <= now) {
+      gameSessions.delete(sessionId);
+    }
+  }
+}, 60 * 1000);
 
 app.use((error, req, res, next) => {
   console.error('Unable to fetch a Quick, Draw! drawing:', error);

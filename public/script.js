@@ -14,17 +14,6 @@ var pendingInterimTranscript = "";
 var speechFeedbackTimer = null;
 var transcriptFeedbackTimer = null;
 var drawingContainer = document.getElementById("overlay");
-var profanityHashes = new Set([
-  0x9ad9074a, 0x3272efda, 0x92a4ff90, 0x81602170,
-  0x91b887d3, 0x37c91463, 0xd8a26d36, 0x82405e59,
-  0x7c9ae63f, 0xdbafbd1d, 0x6537d094, 0x121e4e57,
-  0xe6774d4a, 0x921470db, 0x8814611d, 0xa615602a,
-  0x893dcdb6, 0x06ce90bb,
-  0x1c7177e6, 0xe8e7a15a, 0x63cfa4ff, 0x021aeb20,
-  0x21b3f221, 0x35fff628, 0xa856eb33, 0x40d455c0,
-  0xcf5447f4, 0x8c18b6fb, 0x6cd5e87b, 0xa49a9c69,
-  0xb99bf986, 0x01aec580
-]);
 var regionalSpellingGroups = [
   ["ax", "axe"],
   ["amoeba", "ameba"],
@@ -104,13 +93,6 @@ function normalizeSpeechText(text) {
     .trim();
 }
 
-function speechContainsAnswer(transcript, answer) {
-  var normalizedTranscript = normalizeRegionalSpelling(transcript);
-  var normalizedAnswer = normalizeRegionalSpelling(answer);
-  return normalizedAnswer !== "" &&
-    (` ${normalizedTranscript} `).includes(` ${normalizedAnswer} `);
-}
-
 function normalizeRegionalSpelling(text) {
   return normalizeSpeechText(text)
     .split(" ")
@@ -135,23 +117,6 @@ function normalizeRegionalSpelling(text) {
         .replace(/mme$/, "m");
     })
     .join(" ");
-}
-
-function hashSpeechWord(word) {
-  var hash = 0x811c9dc5;
-  for (var index = 0; index < word.length; index += 1) {
-    hash ^= word.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
-}
-
-function containsProfanity(transcript) {
-  return normalizeSpeechText(transcript)
-    .split(" ")
-    .some(function (word) {
-      return profanityHashes.has(hashSpeechWord(word));
-    });
 }
 
 function showSpeechDetectedFeedback() {
@@ -188,14 +153,29 @@ function stopRecognition() {
   }
 }
 
+async function validateGuess(sessionId, transcript) {
+  var response = await fetch("/guess", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sessionId: sessionId,
+      transcript: transcript
+    })
+  });
+  if (!response.ok) {
+    throw new Error("The server could not validate the guess.");
+  }
+  return response.json();
+}
+
 function speech(onListening) {
   if (!SpeechRecognition) {
     guesses.textContent = "Speech recognition is not supported in this browser.";
     return;
   }
 
-  var answer = test();
-  if (!answer) {
+  var sessionId = test();
+  if (!sessionId) {
     guesses.textContent = "The drawing is still loading. Please try again.";
     return;
   }
@@ -234,23 +214,27 @@ function speech(onListening) {
           showSpeechDetectedFeedback();
         }
 
-        if (!spokenWord || containsProfanity(spokenWord)) {
+        if (!spokenWord) {
           continue;
         }
         safeTranscripts.push(spokenWord);
-
-        if (speechContainsAnswer(spokenWord, answer)) {
-          window.pauseDrawingSequence();
-          guesses.textContent = `"${spokenWord}" is right!`;
-          guesses.style.backgroundColor = "rgba(21, 228, 73, 0.3)";
-          newGameBtn.style.display = "block";
-          retryBtn.style.display = "none";
-          clearInterval(downloadTimer);
-          roundActive = false;
-          stopRecognition();
-          testBtn.disabled = true;
-          return;
-        }
+        validateGuess(sessionId, spokenWord)
+          .then(function (result) {
+            if (result.correct && activeRecognition === recognition && roundActive) {
+              window.pauseDrawingSequence();
+              guesses.textContent = `"${spokenWord}" is right!`;
+              guesses.style.backgroundColor = "rgba(21, 228, 73, 0.3)";
+              newGameBtn.style.display = "block";
+              retryBtn.style.display = "none";
+              clearInterval(downloadTimer);
+              roundActive = false;
+              stopRecognition();
+              testBtn.disabled = true;
+            }
+          })
+          .catch(function (error) {
+            console.error(error);
+          });
       }
 
       if (safeTranscripts.length === 0) {

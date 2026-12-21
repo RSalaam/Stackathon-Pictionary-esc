@@ -49,9 +49,6 @@ window.loadNewDrawing = async function () {
   const requestId = ++drawingRequestId;
   const startButton = document.getElementById('start-button');
   const guessMessage = document.getElementById('guess');
-  const excludeQuery = currentWord
-    ? `?exclude=${encodeURIComponent(currentWord)}`
-    : '';
 
   window.pauseDrawingSequence();
   currentDrawings = [];
@@ -59,14 +56,14 @@ window.loadNewDrawing = async function () {
   startButton.disabled = true;
 
   try {
-    const response = await fetch(`/app${excludeQuery}`);
+    const response = await fetch('/app');
     if (!response.ok) {
       throw new Error(`Drawing request failed with status ${response.status}`);
     }
 
     const data = await response.json();
     if (
-      typeof data.word !== 'string' ||
+      typeof data.sessionId !== 'string' ||
       !Array.isArray(data.drawings) ||
       data.drawings.length === 0 ||
       data.drawings.some((drawing) => !Array.isArray(drawing))
@@ -79,8 +76,8 @@ window.loadNewDrawing = async function () {
 
     currentDrawings = data.drawings;
     currentDrawingIndex = 0;
-    currentWord = data.word;
-    window.setAnswer(data.word);
+    currentWord = data.sessionId;
+    window.setAnswer(data.sessionId);
     guessMessage.textContent = '';
     startButton.disabled = false;
   } catch (error) {

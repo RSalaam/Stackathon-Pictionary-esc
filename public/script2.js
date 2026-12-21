@@ -1,9 +1,9 @@
-var currentAnswer = '';
+var currentSessionId = '';
 
 function test() {
-  return currentAnswer;
+  return currentSessionId;
 }
 
-function setAnswer(answer) {
-  currentAnswer = answer;
+function setAnswer(sessionId) {
+  currentSessionId = sessionId;
 }
