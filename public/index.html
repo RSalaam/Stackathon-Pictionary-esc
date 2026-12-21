@@ -5,24 +5,34 @@
     <meta name="viewport" content="width=device-width initial-scale=1.0" />
     <title>Pictionary-ESC</title>
     <link rel="stylesheet" href="/style.css" />
-    <script src="https://kit.fontawesome.com/23c73b760a.js" crossorigin="anonymous"></script>
     <!-- <script type="module" src="directory.js"></script> -->
     
   </head>
   <body>
     <h1 id="welcome-message">Welcome to Pictionary-ESC! </h1>
     <!-- <script src="script.js"></script> -->
+    <button type="submit" id="start-button">START!</button>
+    <h3 id="countdown"></h3>
+    <h2 id="guess"></h2>
+    <button type="submit" id="retry-button"><b>RETRY</b></button>
+    <button type="submit" id="new-game-button">NEW GAME</button>
     <div id="overlay">
-    <div id="drawings"><script src="https://cdn.jsdelivr.net/npm/p5@1.3.1/lib/p5.js"></script></div>
-    <div id="blocker"><img  src="https://i.imgur.com/aoSw6Nr.png"/></div>
-    </div>
-        <button type="submit" id="start-button">START!</button>
-        <h3 id="countdown"></h3>
-        <h2 id="guess"></h2>
-        <button type="submit" id="retry-button"><b>RETRY</b></button>
-        <button type="submit" id="new-game-button">NEW GAME</button>
+      <div id="drawings">
+        <script src="/libraries/p5.min.js"></script>
       </div>
-    <script src="sketch.js"></script></div>
+      <div id="blocker">
+        <section id="directions" aria-labelledby="directions-title">
+          <h2 id="directions-title">How to play</h2>
+          <ol>
+            <li>Click START! to begin a 20-second round.</li>
+            <li>Watch 20 different drawings flash by. They all show the same drawing but from different drawers.</li>
+            <li>Say your guess aloud. If it is wrong, keep guessing until time runs out.</li>
+          </ol>
+          <p>Guess correctly to start a new game. If time runs out, the answer will be revealed.</p>
+        </section>
+      </div>
+    </div>
+    <script src="sketch.js"></script>
     <script src="script.js"></script>
     <script type="text/javascript" src="script2.js"></script>
   </body>

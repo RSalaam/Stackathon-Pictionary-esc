@@ -46,20 +46,31 @@ div {
 }
 
 
-img {
-  width: 150%;
-  height: 475px;
-  align-self: center;
-  position: absolute;
-  float: right;
-  margin-top: 3rem;
-  color: aliceblue;
+#drawings {
+  width: 400px;
+  height: 400px;
+  float: none;
+  margin: 0;
 }
 
-#drawings {
-  align-self: center;
-  /* position: absolute; */
-  float: left;
+#blocker {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 400px;
+  height: 400px;
+  margin: 0;
+  float: none;
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+#blocker.hidden {
+  display: none;
 }
 
 .hidden {
@@ -100,12 +111,23 @@ img {
 }
 
 #directions {
-  text-align: center;
-  background: rgba(98, 194, 170, 0.1);
-  box-shadow: 12px 12px 2px 1px rgba(0, 0, 255, .2);
+  width: 100%;
+  margin: 0;
+  padding: 1rem 1.25rem;
+  border-radius: 0.75rem;
+  background: rgba(98, 194, 170, 0.2);
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
   font-family: Garamond, serif;
-  font-size: 1.5rem;
-  align-self: center;
+  font-size: 1.1rem;
+}
+
+#directions h2 {
+  margin-top: 0;
+  text-align: center;
+}
+
+#directions li {
+  margin: 0.5rem 0;
 }
 
 #countdown {
@@ -120,6 +142,10 @@ img {
 
 #overlay {
   position: relative;
+  width: 400px;
+  height: 400px;
+  margin: 0 0 1rem;
+  float: none;
 }
 
 

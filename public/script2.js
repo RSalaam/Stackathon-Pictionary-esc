@@ -1,4 +1,9 @@
-const test = () => {
-    return 'anvil'
+var currentAnswer = '';
+
+function test() {
+  return currentAnswer;
 }
 
+function setAnswer(answer) {
+  currentAnswer = answer;
+}
