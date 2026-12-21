@@ -25,6 +25,63 @@ var profanityHashes = new Set([
   0xcf5447f4, 0x8c18b6fb, 0x6cd5e87b, 0xa49a9c69,
   0xb99bf986, 0x01aec580
 ]);
+var regionalSpellingGroups = [
+  ["ax", "axe"],
+  ["amoeba", "ameba"],
+  ["anemia", "anaemia"],
+  ["donut", "doughnut"],
+  ["airplane", "aeroplane"],
+  ["aluminum", "aluminium"],
+  ["check", "cheque"],
+  ["chili", "chilli"],
+  ["cozy", "cosy"],
+  ["curb", "kerb"],
+  ["defense", "defence"],
+  ["diarrhea", "diarrhoea"],
+  ["draft", "draught"],
+  ["edema", "oedema"],
+  ["enroll", "enrol"],
+  ["fetus", "foetus"],
+  ["gray", "grey"],
+  ["jewelry", "jewellery"],
+  ["leukemia", "leukaemia"],
+  ["license", "licence"],
+  ["maneuver", "manoeuvre"],
+  ["mold", "mould"],
+  ["mustache", "moustache"],
+  ["offense", "offence"],
+  ["omelet", "omelette"],
+  ["pajamas", "pyjamas"],
+  ["plow", "plough"],
+  ["practice", "practise"],
+  ["pretense", "pretence"],
+  ["skeptic", "sceptic"],
+  ["sulfur", "sulphur"],
+  ["tire", "tyre"],
+  ["orthopedic", "orthopaedic"],
+  ["whiskey", "whisky"],
+  ["yogurt", "yoghurt"],
+  ["pajama", "pyjama"],
+  ["aesthetic", "esthetic"],
+  ["encyclopedia", "encyclopaedia"],
+  ["traveling", "travelling"],
+  ["traveled", "travelled"],
+  ["canceled", "cancelled"],
+  ["canceling", "cancelling"],
+  ["labeled", "labelled"],
+  ["labeling", "labelling"],
+  ["modeled", "modelled"],
+  ["modeling", "modelling"],
+  ["judgment", "judgement"],
+  ["enrollment", "enrolment"],
+  ["aging", "ageing"]
+];
+var regionalSpellingAliases = new Map();
+regionalSpellingGroups.forEach(function (group) {
+  group.forEach(function (variant) {
+    regionalSpellingAliases.set(variant, group[0]);
+  });
+});
 
 function clearPendingInterim() {
   clearTimeout(pendingInterimTimer);
@@ -48,10 +105,36 @@ function normalizeSpeechText(text) {
 }
 
 function speechContainsAnswer(transcript, answer) {
-  var normalizedTranscript = normalizeSpeechText(transcript);
-  var normalizedAnswer = normalizeSpeechText(answer);
+  var normalizedTranscript = normalizeRegionalSpelling(transcript);
+  var normalizedAnswer = normalizeRegionalSpelling(answer);
   return normalizedAnswer !== "" &&
     (` ${normalizedTranscript} `).includes(` ${normalizedAnswer} `);
+}
+
+function normalizeRegionalSpelling(text) {
+  return normalizeSpeechText(text)
+    .split(" ")
+    .map(function (word) {
+      var alias = regionalSpellingAliases.get(word);
+      if (alias) {
+        return alias;
+      }
+
+      if (
+        word.endsWith("our") &&
+        ["our", "four", "hour", "pour", "sour", "tour"].indexOf(word) === -1
+      ) {
+        word = word.replace(/our$/, "or");
+      }
+
+      return word
+        .replace(/re$/, "er")
+        .replace(/ise$/, "ize")
+        .replace(/yse$/, "yze")
+        .replace(/ogue$/, "og")
+        .replace(/mme$/, "m");
+    })
+    .join(" ");
 }
 
 function hashSpeechWord(word) {
